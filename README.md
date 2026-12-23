@@ -1,0 +1,137 @@
+# remote-mcp-oauth-starter
+
+[![CI](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/scales-baby/remote-mcp-oauth-starter)](https://github.com/scales-baby/remote-mcp-oauth-starter/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+A small TypeScript template for a remote MCP server that people sign in to from Claude. The OAuth part is done, so you can start with your tools.
+
+It passes every check in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier) that can run on a local server, 56 of 57. The last one is HTTPS, which you get when you deploy. CI runs the certifier on every push.
+
+## Try it
+
+You need Node 22.18 or later. Click **Use this template** on GitHub, or:
+
+```sh
+npx degit scales-baby/remote-mcp-oauth-starter my-mcp-server
+cd my-mcp-server
+npm install
+npm run dev
+```
+
+Then connect Claude Code to it:
+
+```sh
+claude mcp add --transport http notes http://localhost:3000/mcp
+```
+
+Run `/mcp` in Claude Code to sign in with `demo@example.com` and `local-dev-password`. Ask it to save a note.
+
+The Claude apps connect from Anthropic's servers, so they need a [public address](#deploy).
+
+## Check it
+
+```sh
+npm test         # types, tests and the certifier
+npm run certify  # prints the certifier report
+```
+
+```
+OAuth and discovery
+  PASS    Signed-out calls get a 401 that points to the sign-in metadata
+  PASS    Protected resource metadata names this exact URL
+  PASS    Sign-in works with PKCE S256 and refuses anything weaker
+  PASS    Refreshing works and rotates the refresh token
+  ...
+56 passed, 0 failed, 0 warnings, 0 blocked, 1 not applicable
+```
+
+Once your server is live, paste its address into the [free web checker](https://nest.scales.baby/mcp-checker), or run every check, sign-in included:
+
+```sh
+npx mcp-connector-certifier --url https://mcp.example.com/mcp --login --cases test/cases.json --allow-writes
+```
+
+## What is inside
+
+| Path | What it does |
+| --- | --- |
+| `/mcp` | Streamable HTTP. Speaks the 2025-11-25 and 2026-07-28 protocols, through the official SDK |
+| `/.well-known/oauth-protected-resource` | Tells Claude where to sign in ([RFC 9728](https://www.rfc-editor.org/rfc/rfc9728)) |
+| `/.well-known/oauth-authorization-server` | Lists the OAuth endpoints ([RFC 8414](https://www.rfc-editor.org/rfc/rfc8414)) |
+| `/oauth/register` | Dynamic Client Registration ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)) |
+| `/oauth/authorize` | The sign-in screen. PKCE with S256 is required |
+| `/oauth/token`, `/oauth/revoke` | Tokens, refresh and sign-out ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)) |
+| `/docs`, `/privacy`, `/support` | The public pages the directory asks for |
+
+There are two runtime dependencies: the [MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk) and [zod](https://zod.dev). Node runs the TypeScript as it is, so there is no build step.
+
+## Make it yours
+
+1. **Tools:** replace the three in [`src/tools.ts`](src/tools.ts). They show a read, a write and a delete, each with a `title` and all four hints. Then update [`test/tools.test.ts`](test/tools.test.ts), and [`test/cases.json`](test/cases.json) so the certifier can call yours.
+2. **Users:** the starter has one account, set in `.env`. Put your own user lookup in [`src/account.ts`](src/account.ts). Every tool gets the id it returns.
+3. **Data:** notes and tokens are in SQLite, or in Upstash Redis on hosts with no disk. Both are in [`src/store.ts`](src/store.ts).
+4. **Words:** edit the docs and the privacy policy in [`src/pages.ts`](src/pages.ts). The policy describes what this starter stores, so it has to change when your server does. The sign-in screen also says what your tools can do.
+
+## Deploy
+
+Set these wherever you deploy. The server does not start on a public address if one is missing, or if the company, email addresses or password are still the examples.
+
+| Setting | Example |
+| --- | --- |
+| `PUBLIC_URL` | `https://mcp.example.com`, with no path |
+| `APP_NAME`, `OPERATOR_NAME` | Your product and your company |
+| `SUPPORT_EMAIL` | An address you read |
+| `SIGN_IN_EMAIL`, `SIGN_IN_PASSWORD` | Your account. The password needs 12 characters |
+
+[`.env.example`](.env.example) lists the optional ones. Then open [Connectors](https://claude.ai/customize/connectors) in Claude, choose **Add**, then **Add custom connector**, and paste `https://mcp.example.com/mcp`.
+
+**Fly.io.** Change the app name in [`fly.toml`](fly.toml), then:
+
+```sh
+fly apps create my-mcp-server
+fly volumes create data --region iad --size 1
+fly secrets set PUBLIC_URL=https://my-mcp-server.fly.dev APP_NAME="My Notes" OPERATOR_NAME="My Company" \
+  SUPPORT_EMAIL=help@example.org SIGN_IN_EMAIL=me@example.org SIGN_IN_PASSWORD="$(openssl rand -base64 18 | tee /dev/tty)"
+fly deploy --ha=false
+```
+
+**Railway.** Create a project from your repository. Railway finds the [`Dockerfile`](Dockerfile). Add a volume at `/data`, make a public domain, and set the settings above plus `CLIENT_IP_HEADER=x-real-ip`.
+
+**Vercel.** Import your repository and add Upstash Redis from the Marketplace, which sets its own variables. Then set the settings above plus `CLIENT_IP_HEADER=x-real-ip`. Use your production domain for `PUBLIC_URL`, since preview addresses change.
+
+**Anywhere with Docker.**
+
+```sh
+docker build -t my-mcp-server .
+docker run -p 3000:3000 -v mcp-data:/data --env-file .env -e DATA_FILE=/data/app.db my-mcp-server
+```
+
+Put HTTPS in front of it. With SQLite, run one copy of the server.
+
+## How sign-in stays safe
+
+- Codes last two minutes and work once. Access tokens last an hour, and refresh tokens change on every use.
+- Using an old code or refresh token again ends that connection, because it may have been stolen.
+- Only hashes of codes and tokens are stored.
+- Redirects must match what the app registered. Only https, and http on the person's own machine, are allowed.
+- The sign-in screen shows where the person will be sent, because an app can call itself anything. Nobody is redirected before they press a button.
+- Browsers can only call `/mcp` from Claude, your own site and the sites in `ALLOWED_ORIGINS`.
+- Sign-in attempts and registrations are limited per network address. Behind a proxy that needs `CLIENT_IP_HEADER`, or everyone shares one limit.
+
+It leaves out sign-up, password reset, two-factor sign-in and Client ID Metadata Documents. If you already have an identity provider, point `authorization_servers` at it, and replace `verify` in [`src/oauth.ts`](src/oauth.ts) with a check that its tokens are valid and were issued for this server.
+
+Found a security problem? Please [report it privately](https://github.com/scales-baby/remote-mcp-oauth-starter/security/advisories/new).
+
+## Before you submit to the directory
+
+- [Add your server as a custom connector](https://claude.com/docs/connectors/building/testing) and use every tool once.
+- Read Anthropic's [review criteria](https://claude.com/docs/connectors/building/review-criteria). A certifier pass is not an approval. Anthropic decides.
+
+## See it live
+
+[Nest](https://nest.scales.baby) is a remote MCP server with the same kind of sign-in, running in production. We make it, and this starter comes from what we learned building it. Its address is `https://nest.scales.baby/mcp`.
+
+## License
+
+[MIT](LICENSE). This is an independent project, not made or endorsed by Anthropic.

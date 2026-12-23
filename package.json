@@ -1,0 +1,33 @@
+{
+  "name": "remote-mcp-oauth-starter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small TypeScript template for a remote MCP server with OAuth 2.1 sign-in, ready for Claude.",
+  "keywords": ["mcp", "model-context-protocol", "claude", "claude-connector", "oauth", "pkce", "mcp-server", "typescript", "template"],
+  "homepage": "https://nest.scales.baby/mcp-checker",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scales-baby/remote-mcp-oauth-starter.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file=.env.example --env-file-if-exists=.env src/server.ts",
+    "start": "node --env-file-if-exists=.env src/server.ts",
+    "typecheck": "tsc",
+    "test": "tsc && node --test \"test/*.test.ts\"",
+    "certify": "node test/certify.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "mcp-connector-certifier": "https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.0.0/mcp-connector-certifier-1.0.0.tgz",
+    "typescript": "^7.1.2"
+  }
+}

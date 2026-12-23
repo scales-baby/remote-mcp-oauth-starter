@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Print the certifier report
+        run: npm run certify
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t starter .
+      - name: Start it on a disk owned by root, as Fly and Railway do
+        run: |
+          sudo mkdir /srv/data
+          docker run -d --name starter -p 3000:3000 -v /srv/data:/data --env-file .env.example -e DATA_FILE=/data/app.db -e SIGN_IN_PASSWORD=ci-only-password starter
+          for i in $(seq 30); do curl -fsS localhost:3000/health && break; sleep 1; done
+          curl -fsS localhost:3000/.well-known/oauth-protected-resource/mcp
+          curl -fsS -H 'content-type: application/json' -d '{"redirect_uris":["https://claude.ai/api/mcp/auth_callback"]}' localhost:3000/oauth/register
+          test "$(docker exec starter ps -o user= -p 1 2>/dev/null || docker exec starter stat -c %U /proc/1)" = node
+          docker stop -t 9 starter
+          test "$(docker inspect -f '{{.State.ExitCode}}' starter)" = 0
+      - if: failure()
+        run: docker logs starter

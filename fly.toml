@@ -1,0 +1,28 @@
+# Pick your own app name. `fly launch --copy-config --no-deploy` can do it for you.
+app = "remote-mcp-oauth-starter"
+primary_region = "iad"
+
+[env]
+  CLIENT_IP_HEADER = "fly-client-ip"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+# SQLite lives on this disk, so run one machine.
+[mounts]
+  source = "data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

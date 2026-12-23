@@ -1,0 +1,5 @@
+[
+  { "tool": "save_note", "args": { "text": "The certifier meeting is on Thursday" } },
+  { "tool": "search_notes", "args": { "query": "certifier meeting" } },
+  { "tool": "delete_note", "args": { "id": "{{save_note.note.id}}" } }
+]
