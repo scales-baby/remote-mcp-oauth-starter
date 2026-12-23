@@ -1,9 +1,9 @@
 {
   "name": "remote-mcp-oauth-starter",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
-  "description": "A small TypeScript template for a remote MCP server with OAuth 2.1 sign-in, ready for Claude.",
-  "keywords": ["mcp", "model-context-protocol", "claude", "claude-connector", "oauth", "pkce", "mcp-server", "typescript", "template"],
+  "description": "A small TypeScript template for a remote MCP server with OAuth 2.1 sign-in, ready for Claude, Cursor, ChatGPT and Raycast.",
+  "keywords": ["mcp", "model-context-protocol", "claude", "claude-connector", "chatgpt", "cursor", "raycast", "oauth", "pkce", "mcp-server", "typescript", "template"],
   "homepage": "https://nest.scales.baby/mcp-checker",
   "repository": {
     "type": "git",

@@ -1,4 +1,5 @@
 // Reads the settings once, at startup, and refuses to start on a bad one.
+import { CLIENT_REDIRECTS } from "./clients.ts";
 
 export interface Config {
   origin: string; // https://mcp.example.com
@@ -9,10 +10,20 @@ export interface Config {
   supportEmail: string;
   account: { email: string; password: string };
   allowedOrigins: string[];
+  redirects: string[]; // the only addresses people can be sent to after sign-in
   clientIpHeader: string | null;
 }
 
 export const isLoopback = (hostname: string) => ["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+
+// One exact address: https, or http on the person's own machine. It has to be written the way a
+// browser would write it, because it is compared as text.
+function isExactRedirect(text: string): boolean {
+  if (/[*#]/.test(text) || !URL.canParse(text)) return false;
+  const url = new URL(text);
+  const safe = url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname));
+  return safe && (url.href === text || url.href === `${text}/`) && !url.username && !url.password;
+}
 
 export function readConfig(env: Record<string, string | undefined>): Config {
   const problems: string[] = [];
@@ -42,8 +53,11 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     if (operator === "Example Company") problems.push("OPERATOR_NAME must be your own, since the privacy policy names it");
   }
 
-  const allowedOrigins = (env.ALLOWED_ORIGINS ?? "").split(",").map((o) => o.trim()).filter(Boolean);
+  const list = (name: string) => (env[name] ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+  const allowedOrigins = list("ALLOWED_ORIGINS");
   for (const o of allowedOrigins) if (!URL.canParse(o) || new URL(o).origin !== o) problems.push(`ALLOWED_ORIGINS has "${o}", which is not an origin such as https://app.example.com`);
+  const moreRedirects = list("ALLOWED_REDIRECT_URIS");
+  for (const r of moreRedirects) if (!isExactRedirect(r)) problems.push(`ALLOWED_REDIRECT_URIS has "${r}". Use the full https address, or http on localhost, with no wildcard`);
 
   if (problems.length) throw new Error(`Check your settings:\n- ${problems.join("\n- ")}`);
   const origin = url!.origin;
@@ -56,6 +70,7 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     supportEmail,
     account,
     allowedOrigins: [origin, "https://claude.ai", "https://claude.com", ...allowedOrigins],
+    redirects: [...Object.values(CLIENT_REDIRECTS).flat(), ...moreRedirects],
     clientIpHeader: env.CLIENT_IP_HEADER?.trim().toLowerCase() || null,
   };
 }

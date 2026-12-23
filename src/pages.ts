@@ -77,10 +77,10 @@ export interface SignInView {
 }
 export function signInPage(config: Config, view: SignInView, status = 200): Response {
   // The app picks its own name, so the address is what a person can check.
-  const local = isLoopback(view.redirect.hostname);
-  const where = local
-    ? html`<p>You will go back to an app on <strong>this computer</strong> (${view.redirect.hostname}). Continue only if you started this yourself, just now.</p>`
-    : html`<p>You will go back to <strong>${view.redirect.hostname}</strong>. Continue only if you came from there.</p>`;
+  const { protocol, hostname } = view.redirect;
+  const where = protocol !== "https:"
+    ? html`<p>You will go back to an app on <strong>this computer</strong> (${isLoopback(hostname) ? hostname : `${protocol}//`}). Continue only if you started this yourself, just now.</p>`
+    : html`<p>You will go back to <strong>${hostname}</strong>. Continue only if you came from there.</p>`;
   const body = html`<h1>${view.app} wants to use ${config.appName}</h1>
 <p>It will be able to read, save and delete your notes.</p>
 ${where}
@@ -108,6 +108,7 @@ export const docsPage = (config: Config) =>
 <li>Paste this address: <code>${config.mcpUrl}</code></li>
 <li>Sign in and choose Allow.</li>
 </ol>
+<p>It also works with ChatGPT, Cursor and Raycast. Add a remote MCP server there with the same address, then sign in.</p>
 <p>In Claude Code, run <code>claude mcp add --transport http notes ${config.mcpUrl}</code> and then <code>/mcp</code> to sign in.</p>
 <h2>Things to ask</h2>
 <blockquote>Save a note that the team meeting moved to Thursday.</blockquote>
@@ -141,11 +142,11 @@ export const privacyPage = (config: Config) =>
 <li>Which apps you connected, by the name and return address each app gave us.</li>
 <li>A scrambled form (a hash) of your sign-in tokens, and of the network address that signs in or registers an app.</li>
 </ul>
-<p>We do not receive your conversations with Claude, only what Claude sends when it uses a tool, such as a search phrase, and we do not store search phrases.</p>
+<p>We do not receive your conversations with Claude or any other app you connect, only what the app sends when it uses a tool, such as a search phrase, and we do not store search phrases.</p>
 <h2>How we use it</h2>
 <p>We use your notes to answer your requests, tokens to keep you signed in, and hashed addresses to limit repeated attempts. We use none of it for advertising or for training AI models.</p>
 <h2>Who we share it with</h2>
-<p>When you ask Claude about your notes, the matching ones are sent to Anthropic so Claude can answer. Our hosting and database providers store the data for us. We share it with nobody else, unless the law requires it.</p>
+<p>When you ask about your notes, the matching ones are sent to the app you asked from, so it can answer. For Claude that is Anthropic, and for ChatGPT it is OpenAI. Our hosting and database providers store the data for us. We share it with nobody else, unless the law requires it.</p>
 <h2>How long we keep it</h2>
 <ul>
 <li>We keep notes until you delete them or ask us to.</li>

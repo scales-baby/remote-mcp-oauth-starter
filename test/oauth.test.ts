@@ -58,7 +58,7 @@ describe("registration", () => {
     assert.equal(body.token_endpoint_auth_method, "none");
     assert.equal(body.client_secret, undefined);
   });
-  for (const uri of ["javascript:alert(1)", "data:text/html,hi", "http://evil.example/cb", "http://localhost.evil.example/cb", "https://user:pw@evil.example/cb", "https://a.example/cb#x", "//a.example", "myapp://cb", "", 7])
+  for (const uri of ["javascript:alert(1)", "data:text/html,hi", "http://evil.example/cb", "http://localhost.evil.example/cb", "https://user:pw@evil.example/cb", "https://a.example/cb#x", "//a.example", "myapp://cb", "https://a.example/cb", "", 7])
     test(`refuses the redirect address ${JSON.stringify(uri)}`, async () => {
       const { status, body } = await register(at, [CLAUDE, uri]);
       assert.equal(status, 400);

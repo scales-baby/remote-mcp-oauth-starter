@@ -5,7 +5,7 @@
 [![Release](https://img.shields.io/github/v/release/scales-baby/remote-mcp-oauth-starter)](https://github.com/scales-baby/remote-mcp-oauth-starter/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-A small TypeScript template for a remote MCP server that people sign in to from Claude. The OAuth part is done, so you can start with your tools.
+A small TypeScript template for a remote MCP server that people sign in to from Claude, Cursor, ChatGPT or Raycast. The OAuth part is done, so you can start with your tools.
 
 It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier), and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
 
@@ -28,7 +28,25 @@ claude mcp add --transport http notes http://localhost:3000/mcp
 
 Run `/mcp` in Claude Code to sign in with `demo@example.com` and `local-dev-password`. Ask it to save a note.
 
-The Claude apps connect from Anthropic's servers, so they need a [public address](#deploy).
+The Claude apps connect from Anthropic's servers, and ChatGPT from OpenAI's, so they need a [public address](#deploy).
+
+## Which apps can sign in
+
+An app can only send people back to an address on your list. These are on it from the start, in [`src/clients.ts`](src/clients.ts):
+
+| App | Redirect addresses | Source |
+| --- | --- | --- |
+| **Claude** (web, desktop, mobile) | `https://claude.ai/api/mcp/auth_callback` | [Anthropic](https://claude.com/docs/connectors/building/authentication) |
+| **Claude Code** | `http://localhost/callback`, `http://127.0.0.1/callback` | [Anthropic](https://claude.com/docs/connectors/building/authentication) |
+| **Cursor** | `https://www.cursor.com/agents/mcp/oauth/callback`, `http://localhost:8787/callback`, `cursor://anysphere.cursor-mcp/oauth/callback` | [Cursor docs](https://cursor.com/docs/mcp), [Cursor forum](https://forum.cursor.com/t/171867) |
+| **ChatGPT** | `https://chatgpt.com/connector_platform_oauth_redirect` | [OpenAI](https://developers.openai.com/apps-sdk/build/auth) |
+| **Raycast** | `https://raycast.com/redirect?packageName=Extension` for extensions, `raycast://mcp-oauth-callback` and `http://127.0.0.1/callback` for its MCP client | [Raycast docs](https://developers.raycast.com/api-reference/oauth), [Raycast metadata](https://www.raycast.com/.well-known/oauth-client-metadata/raycast.json) |
+
+Addresses have to match character by character, and there are no wildcards. Anything else gets a 400 and nobody is redirected. The one exception is the port on a person's own machine, which can differ because [apps there may get a new one each time](https://www.rfc-editor.org/rfc/rfc8252#section-7.3).
+
+To let another app in, add its exact address to `ALLOWED_REDIRECT_URIS`, separated by commas. [`.env.example`](.env.example) has the ones for MCP Inspector and VS Code. To keep an app out, delete it from `src/clients.ts`.
+
+[`test/clients.test.ts`](test/clients.test.ts) signs in with every address on the list, and tries dozens of near matches for each one. It tests the addresses each company publishes, not the apps themselves, so connect from the apps you care about once before you launch.
 
 ## Check it
 
@@ -110,10 +128,17 @@ There are two runtime dependencies: the [MCP SDK](https://github.com/modelcontex
 
 ## Make it yours
 
-1. **Tools:** replace the three in [`src/tools.ts`](src/tools.ts). They show a read, a write and a delete, each with a `title` and all four hints. Then update [`test/tools.test.ts`](test/tools.test.ts), and [`test/cases.json`](test/cases.json) so the certifier can call yours.
+1. **Tools:** replace the three in [`src/tools.ts`](src/tools.ts). They show a read, a write and a delete, each with a `title` and all four hints. Read-only tools go in `addReadTools`, where they [cannot write](#read-only-tools-cannot-write). Then update [`test/tools.test.ts`](test/tools.test.ts), and [`test/cases.json`](test/cases.json) so the certifier can call yours.
 2. **Users:** the starter has one account, set in `.env`. Put your own user lookup in [`src/account.ts`](src/account.ts). Every tool gets the id it returns.
 3. **Data:** notes and tokens are in SQLite, or in Upstash Redis on hosts with no disk. Both are in [`src/store.ts`](src/store.ts).
 4. **Words:** edit the docs and the privacy policy in [`src/pages.ts`](src/pages.ts). The policy describes what this starter stores, so it has to change when your server does. The sign-in screen also says what your tools can do.
+
+### Read-only tools cannot write
+
+Apps may run a tool marked `readOnlyHint: true` without asking first, so it must not change anything, not even a "last viewed" time. Two things hold you to that:
+
+- Read-only tools get a `Reader` in place of the store. It has no way to write, and TypeScript stops you if you try.
+- [`test/read-only.test.ts`](test/read-only.test.ts) finds every tool marked read-only, calls it, and fails if anything in the database changed. It keeps working when you replace the tools.
 
 ## Deploy
 
@@ -156,7 +181,7 @@ Put HTTPS in front of it. With SQLite, run one copy of the server.
 - Codes last two minutes and work once. Access tokens last an hour, and refresh tokens change on every use.
 - Using an old code or refresh token again ends that connection, because it may have been stolen.
 - Only hashes of codes and tokens are stored.
-- Redirects must match what the app registered. Only https, and http on the person's own machine, are allowed.
+- People are only sent to an [exact address on your list](#which-apps-can-sign-in) that the app also registered. Both are checked again at sign-in.
 - The sign-in screen shows where the person will be sent, because an app can call itself anything. Nobody is redirected before they press a button.
 - Browsers can only call `/mcp` from Claude, your own site and the sites in `ALLOWED_ORIGINS`.
 - Sign-in attempts and registrations are limited per network address. Behind a proxy that needs `CLIENT_IP_HEADER`, or everyone shares one limit.
@@ -166,6 +191,8 @@ It leaves out sign-up, password reset, two-factor sign-in and Client ID Metadata
 Found a security problem? Please [report it privately](https://github.com/scales-baby/remote-mcp-oauth-starter/security/advisories/new).
 
 ## Before you submit to the directory
+
+The [Connectors Directory guide](docs/connectors-directory.md) goes through what Anthropic asks for, what this starter already does and what is left for you. In short:
 
 - [Add your server as a custom connector](https://claude.com/docs/connectors/building/testing) and use every tool once.
 - Read Anthropic's [review criteria](https://claude.com/docs/connectors/building/review-criteria). A certifier pass is not an approval. Anthropic decides.

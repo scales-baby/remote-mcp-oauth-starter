@@ -28,6 +28,11 @@ export interface Store {
   removeNote(user: string, id: string): Promise<boolean>;
 }
 
+// What the read-only tools get instead of the store. It has the reads and nothing else, so a tool
+// marked `readOnlyHint: true` has no way to write. Add your own reads here, never a write.
+export type Reader = Pick<Store, "notes">;
+export const readerOf = (store: Store): Reader => ({ notes: (user) => store.notes(user) });
+
 export function sqliteStore(file: string): Store & { close(): void } {
   if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(file);

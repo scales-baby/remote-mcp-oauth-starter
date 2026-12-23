@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import type { AuthInfo } from "@modelcontextprotocol/server";
 import type { SignIn } from "./account.ts";
-import { isLoopback, type Config } from "./config.ts";
+import type { Config } from "./config.ts";
 import { json, oauthError, readBody, repeated } from "./http.ts";
 import { messagePage, signInPage } from "./pages.ts";
 import type { Store } from "./store.ts";
@@ -19,7 +19,7 @@ const UNUSED_CLIENT_SECONDS = DAY;
 const CLIENT_SECONDS = REFRESH_SECONDS + DAY;
 // Many people share Claude's own addresses, so keep the registration limit high.
 const REGISTRATIONS_PER_HOUR = 1_000;
-const MAX_REDIRECT_TEXT = 4_000;
+const MAX_REDIRECTS = 10;
 const SIGN_INS_PER_15_MINUTES = 20;
 
 export const SCOPE = "mcp";
@@ -47,24 +47,14 @@ const secretFor = (grant: string) => `${grant}.${randomBytes(32).toString("base6
 const grantOf = (secret: string) => secret.split(".")[0]!;
 const parse = <T>(text: string | null) => (text === null ? null : (JSON.parse(text) as T));
 
-// https anywhere, or plain http on the person's own machine. Nothing else, so no javascript: or data:.
-function readRedirect(value: unknown): URL | null {
-  if (typeof value !== "string" || value.length > 2_000 || /[\s\\#]/.test(value) || !URL.canParse(value)) return null;
-  const url = new URL(value);
-  const allowed = url.protocol === "https:" || (url.protocol === "http:" && isLoopback(url.hostname));
-  return allowed && !url.username && !url.password ? url : null;
-}
-// Apps on a person's machine get a new port each time, so loopback addresses match on any port.
-function sameRedirect(registered: string, asked: URL): boolean {
-  if (registered === asked.href) return true;
-  const known = new URL(registered);
-  if (known.protocol !== "http:" || asked.protocol !== "http:") return false;
-  known.port = asked.port;
-  return known.href === asked.href;
-}
+// Apps on a person's machine may get a new port each time, so there, and only there, the port is left out.
+const withoutLocalPort = (uri: string) => uri.replace(/^(http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])):[1-9]\d{0,4}(?=[/?]|$)/, "$1");
+// The same text, character by character.
+const sameRedirect = (known: string, asked: string) => URL.canParse(asked) && withoutLocalPort(known) === withoutLocalPort(asked);
 
 export function createOAuth(config: Config, store: Store, signIn: SignIn) {
   const { origin, mcpUrl } = config;
+  const listed = (uri: unknown): uri is string => typeof uri === "string" && config.redirects.some((known) => sameRedirect(known, uri));
   const client = async (id: string | null) => (id ? parse<Client>(await store.get(`client:${id}`)) : null);
 
   // ----- discovery -----
@@ -113,11 +103,12 @@ export function createOAuth(config: Config, store: Store, signIn: SignIn) {
       return oauthError("invalid_client_metadata", "The body is not valid JSON");
     }
     const uris = asked?.redirect_uris;
-    const redirects = Array.isArray(uris) && uris.length <= 10 && uris.join().length <= MAX_REDIRECT_TEXT ? uris.map(readRedirect) : [];
-    if (!redirects.length || redirects.includes(null)) return oauthError("invalid_redirect_uri", "redirect_uris must list 1 to 10 addresses that use https, or http on localhost");
+    if (!Array.isArray(uris) || !uris.length || uris.length > MAX_REDIRECTS) return oauthError("invalid_redirect_uri", `redirect_uris must list 1 to ${MAX_REDIRECTS} addresses`);
+    // One bad address refuses them all, so an app never ends up with fewer than it asked for.
+    if (!uris.every(listed)) return oauthError("invalid_redirect_uri", `redirect_uris[${uris.findIndex((uri) => !listed(uri))}] is not an address this server allows. Its owner can add it to ALLOWED_REDIRECT_URIS.`);
     // The name is shown on the sign-in screen, so drop characters that could disguise it.
     const name = typeof asked?.client_name === "string" ? asked.client_name.replace(/[\p{C}\p{Z}]+/gu, " ").trim().slice(0, 80) : "";
-    const made: Client = { id: randomUUID(), name: name || "An app", redirects: redirects.map((r) => r!.href) };
+    const made: Client = { id: randomUUID(), name: name || "An app", redirects: uris };
     await store.set(`client:${made.id}`, JSON.stringify(made), UNUSED_CLIENT_SECONDS);
     return json(
       {
@@ -155,8 +146,11 @@ export function createOAuth(config: Config, store: Store, signIn: SignIn) {
     if (twice) return invalid(`It has more than one "${twice}".`);
     const app = await client(params.get("client_id"));
     if (!app) return messagePage(config, "This app is not registered", "The link may be old. Remove the connection in your app and add it again.", 400);
-    const redirect = readRedirect(params.get("redirect_uri"));
-    if (!redirect || !app.redirects.some((r) => sameRedirect(r, redirect))) return invalid("It would send you to an address the app did not register.");
+    const asked = params.get("redirect_uri") ?? "";
+    if (!app.redirects.some((known) => sameRedirect(known, asked))) return invalid("It would send you to an address the app did not register.");
+    // Checked again here, so taking an address off the list also stops the apps that registered it before.
+    if (!listed(asked)) return invalid("It would send you to an address this server does not allow.");
+    const redirect = new URL(asked);
 
     const challenge = params.get("code_challenge") ?? "";
     if (params.get("response_type") !== "code") return invalid("response_type must be code.");
@@ -182,7 +176,7 @@ export function createOAuth(config: Config, store: Store, signIn: SignIn) {
 
     const code = secretFor(randomUUID());
     const grant: Grant = { client: app.id, user, resource: mcpUrl };
-    const record: Code = { client: app.id, redirect: redirect.href, challenge };
+    const record: Code = { client: app.id, redirect: asked, challenge };
     // The grant comes first, so a replay always has something to end, even in the middle of an exchange.
     await store.set(`grant:${grantOf(code)}`, JSON.stringify(grant), CODE_SECONDS + MINUTE);
     await store.set(`code:${hash(code)}`, JSON.stringify(record), CODE_SECONDS);
@@ -227,7 +221,7 @@ export function createOAuth(config: Config, store: Store, signIn: SignIn) {
       const known = parse<Code>(await store.take(`code:${hash(code)}`));
       if (!known || known.client !== app.id) return refuse(code, "The code is wrong, expired or already used");
       const redirect = form.get("redirect_uri");
-      if (redirect !== null && readRedirect(redirect)?.href !== known.redirect) return refuse(code, "redirect_uri does not match the one used to sign in");
+      if (redirect !== null && redirect !== known.redirect) return refuse(code, "redirect_uri does not match the one used to sign in");
       if (!/^[\w.~-]{43,128}$/.test(verifier) || hash(verifier) !== known.challenge) return refuse(code, "code_verifier does not match");
       // `extend` never brings back a grant that was ended a moment ago.
       if (!(await store.extend(`grant:${grantOf(code)}`, REFRESH_SECONDS))) return refuse(code, "This sign-in was ended");

@@ -2,14 +2,14 @@
 //
 // What the Connectors Directory looks for in each one:
 // - a title people can read, and a description of what it does and when to use it
-// - readOnlyHint: true when it changes nothing
+// - readOnlyHint: true when it changes nothing at all, not even a counter or a "last used" time
 // - destructiveHint: true when it changes or deletes existing data
 // - an error that says what to fix, in place of "Internal Server Error"
 import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import type { Config } from "./config.ts";
-import type { Store } from "./store.ts";
+import { readerOf, type Reader, type Store } from "./store.ts";
 
 const MAX_NOTES = 500;
 const MAX_RESULTS = 20;
@@ -23,7 +23,14 @@ const problem = (text: string) => ({ isError: true, content: [{ type: "text" as 
 // Runs for every request. `user` is the person who signed in, so each tool only sees their data.
 export function createTools(config: Config, store: Store, user: string): McpServer {
   const server = new McpServer({ name: config.appName, version: "1.0.0", websiteUrl: config.origin });
+  addReadTools(server, readerOf(store), user);
+  addWriteTools(server, store, user);
+  return server;
+}
 
+// Apps may run these without asking the person first, so they must not change anything. They get a
+// `Reader`, which cannot write, and test/read-only.test.ts checks that calling them leaves no trace.
+function addReadTools(server: McpServer, reader: Reader, user: string): void {
   server.registerTool(
     "search_notes",
     {
@@ -34,12 +41,15 @@ export function createTools(config: Config, store: Store, user: string): McpServ
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ query }) => {
-      const found = (await store.notes(user)).filter((n) => n.text.toLowerCase().includes(query.toLowerCase()));
+      const found = (await reader.notes(user)).filter((n) => n.text.toLowerCase().includes(query.toLowerCase()));
       found.sort((a, b) => b.created.localeCompare(a.created));
       return reply({ notes: found.slice(0, MAX_RESULTS), total: found.length });
     },
   );
+}
 
+// Everything that adds, changes or deletes. One tool for each action, never a mode on a read tool.
+function addWriteTools(server: McpServer, store: Store, user: string): void {
   server.registerTool(
     "save_note",
     {
@@ -68,6 +78,4 @@ export function createTools(config: Config, store: Store, user: string): McpServ
     },
     async ({ id }) => ((await store.removeNote(user, id)) ? reply({ deleted: id }) : problem(`There is no note with the id "${id}". Use search_notes to find the right one.`)),
   );
-
-  return server;
 }
