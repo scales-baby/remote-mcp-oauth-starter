@@ -26,6 +26,7 @@ test("refuses the example or a short password wherever others can reach the serv
   }
 });
 for (const name of ["OPERATOR_NAME", "SUPPORT_EMAIL", "SIGN_IN_EMAIL"] as const) test(`refuses the example ${name} on a live server`, () => assert.throws(() => readConfig({ ...LIVE, [name]: ENV[name] }), new RegExp(name)));
+test("the other example values are fine for trying the Docker image on this machine", () => assert.equal(readConfig({ ...ENV, HOST: "0.0.0.0", SIGN_IN_PASSWORD: LIVE.SIGN_IN_PASSWORD }).local, true));
 test("refuses an allowed origin that is not an origin", () => {
   for (const ALLOWED_ORIGINS of ["*", "app.example.org", "https://app.example.org/"]) assert.throws(() => readConfig({ ...LIVE, ALLOWED_ORIGINS }), /ALLOWED_ORIGINS/);
 });

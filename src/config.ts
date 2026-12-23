@@ -33,9 +33,10 @@ export function readConfig(env: Record<string, string | undefined>): Config {
     problems.push("PUBLIC_URL must be an https address with no path, such as https://mcp.example.com");
 
   // The values in .env.example are public, so they only work where nobody else can reach the server.
-  const reachable = !local || Boolean(env.VERCEL) || Boolean(env.HOST && !isLoopback(env.HOST));
+  const live = !local || Boolean(env.VERCEL);
+  const reachable = live || Boolean(env.HOST && !isLoopback(env.HOST));
   if (reachable && account.password && (account.password.length < 12 || account.password === "local-dev-password")) problems.push("SIGN_IN_PASSWORD must be your own, with at least 12 characters");
-  if (reachable) {
+  if (live) {
     if (/@example\.com$/i.test(supportEmail)) problems.push("SUPPORT_EMAIL must be an address you read");
     if (/@example\.com$/i.test(account.email)) problems.push("SIGN_IN_EMAIL must be your own");
     if (operator === "Example Company") problems.push("OPERATOR_NAME must be your own, since the privacy policy names it");
