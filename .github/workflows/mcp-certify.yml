@@ -1,0 +1,73 @@
+# Checks the server from the outside, the way Claude first sees it: the 401, the OAuth
+# metadata, PKCE and the public pages. The job fails when a check fails, and the job
+# summary links each result to the rule behind it.
+#
+# It works as it is. To check your staging or production server too, add a repository
+# variable (Settings > Secrets and variables > Actions > Variables):
+#
+#   MCP_URL = https://staging.example.com/mcp
+#
+# Use the full address people paste into Claude, ending in /mcp. PUBLIC_URL on that server
+# has to be the same address without /mcp, or the metadata check fails.
+name: MCP certify
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: A live MCP URL to check once, such as https://staging.example.com/mcp
+        required: false
+  # Check your live server every Monday, even when nobody pushes:
+  # schedule:
+  #   - cron: "0 6 * * 1"
+permissions:
+  contents: read
+jobs:
+  # The code in this push or pull request, started inside the job.
+  this-code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Start the server with the example settings
+        run: |
+          node --env-file=.env.example src/server.ts &
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:3000/health
+      - uses: scales-baby/mcp-certify-action@v1
+        with:
+          url: http://localhost:3000/mcp
+          fail-on-warn: true
+
+  # Your live server. Skipped until you set MCP_URL or type an address in "Run workflow".
+  # On a push this checks what is live at that moment, which may still be the version before.
+  live:
+    if: github.event_name != 'pull_request' && (inputs.url || vars.MCP_URL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: scales-baby/mcp-certify-action@v1
+        with:
+          url: ${{ inputs.url || vars.MCP_URL }}
+        # To check your tools as well, save an access token for a test account as a secret.
+        # It has to be valid when the job runs.
+        # env:
+        #   MCP_CERTIFIER_TOKEN: ${{ secrets.MCP_TEST_TOKEN }}
+
+  # Preview deployments. If your host reports deployments to GitHub, add `deployment_status:`
+  # under `on:` above and uncomment this job. Each preview needs PUBLIC_URL set to its own
+  # address, and must be open to visitors who are not signed in to your host.
+  # preview:
+  #   if: github.event.deployment_status.state == 'success'
+  #   runs-on: ubuntu-latest
+  #   timeout-minutes: 10
+  #   steps:
+  #     - uses: scales-baby/mcp-certify-action@v1
+  #       with:
+  #         url: ${{ github.event.deployment_status.environment_url }}/mcp

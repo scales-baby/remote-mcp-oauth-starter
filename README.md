@@ -1,12 +1,13 @@
 # remote-mcp-oauth-starter
 
 [![CI](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml)
+[![MCP certify](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/mcp-certify.yml/badge.svg)](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/mcp-certify.yml)
 [![Release](https://img.shields.io/github/v/release/scales-baby/remote-mcp-oauth-starter)](https://github.com/scales-baby/remote-mcp-oauth-starter/releases/latest)
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A small TypeScript template for a remote MCP server that people sign in to from Claude. The OAuth part is done, so you can start with your tools.
 
-It passes every check in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier) that can run on a local server, 56 of 57. The last one is HTTPS, which you get when you deploy. CI runs the certifier on every push.
+It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier), and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
 
 ## Try it
 
@@ -43,14 +44,55 @@ OAuth and discovery
   PASS    Sign-in works with PKCE S256 and refuses anything weaker
   PASS    Refreshing works and rotates the refresh token
   ...
-56 passed, 0 failed, 0 warnings, 0 blocked, 1 not applicable
+57 passed, 0 failed, 0 warnings, 0 blocked, 0 not applicable
+
+Signed-out OAuth discovery: 5/5
 ```
 
-Once your server is live, paste its address into the [free web checker](https://nest.scales.baby/mcp-checker), or run every check, sign-in included:
+The tests need Node 22.19, 24.5 or later. They put the server behind HTTPS with a certificate made for that run, and use live settings. When you deploy, HTTPS comes from your host, so check the live address too. Paste it into the [free web checker](https://nest.scales.baby/mcp-checker/), or run every check, sign-in included:
 
 ```sh
-npx mcp-connector-certifier --url https://mcp.example.com/mcp --login --cases test/cases.json --allow-writes
+npx --allow-remote=all https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.1.0/mcp-connector-certifier-1.1.0.tgz --url https://mcp.example.com/mcp --login --cases test/cases.json --allow-writes
 ```
+
+npm 12 needs `--allow-remote=all` to install from a web address.
+
+### In GitHub Actions
+
+Your copy comes with two workflows, and both work without any setup:
+
+- [`ci.yml`](.github/workflows/ci.yml) runs `npm test`, which signs in and calls every tool.
+- [`mcp-certify.yml`](.github/workflows/mcp-certify.yml) starts the server and checks it from the outside with [mcp-certify-action](https://github.com/scales-baby/mcp-certify-action), so a change that breaks OAuth discovery fails the pull request.
+
+To check your staging or production server as well, add a repository variable named `MCP_URL`, such as `https://staging.example.com/mcp`. The workflow file also shows how to check preview deployments.
+
+## Why this starter passes 5/5 OAuth discovery checks
+
+An app starts with only your URL and has to work out how to sign in. We asked 30 public MCP servers the same way. Of the 26 that asked for sign-in, [15 passed all 5 checks](https://nest.scales.baby/mcp-leaderboard/).
+
+| Check | What this starter does |
+| --- | --- |
+| The signed-out 401 points to the sign-in metadata | `/mcp` answers 401 with `resource_metadata` in `WWW-Authenticate` |
+| The resource metadata names the exact URL | `resource` is always `PUBLIC_URL` plus `/mcp`, whatever the request headers say |
+| The sign-in metadata is complete | It lists public clients (`none`) and the `refresh_token` grant |
+| PKCE is S256 only | `S256` is listed and the weaker `plain` is not. The sign-in screen refuses anything else |
+| Apps can set themselves up | Dynamic Client Registration is on, at `/oauth/register` |
+
+`npm test` checks all five. They cover discovery only, so a 5/5 does not prove that sign-in works. The other tests do that part. This starter is not one of the 30 servers.
+
+- [Leaderboard](https://nest.scales.baby/mcp-leaderboard/): how the 30 servers did
+- [Benchmark data and method](https://github.com/scales-baby/mcp-oauth-benchmark): every result, and how to repeat it
+- [Web checker](https://nest.scales.baby/mcp-checker/): test your own server
+
+Once your server is live, you can show its score in your README:
+
+[![Checked with Nest MCP Checker](https://nest.scales.baby/api/mcp-badge?score=100)](https://nest.scales.baby/mcp-checker/)
+
+```markdown
+[![Checked with Nest MCP Checker](https://nest.scales.baby/api/mcp-badge?score=100)](https://nest.scales.baby/mcp-checker/)
+```
+
+Replace `100` with the score you got. The badge shows the number you give it and does not run the check.
 
 ## What is inside
 
