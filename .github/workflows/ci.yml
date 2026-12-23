@@ -36,7 +36,8 @@ jobs:
           for i in $(seq 30); do curl -fsS localhost:3000/health && break; sleep 1; done
           curl -fsS localhost:3000/.well-known/oauth-protected-resource/mcp
           curl -fsS -H 'content-type: application/json' -d '{"redirect_uris":["https://claude.ai/api/mcp/auth_callback"]}' localhost:3000/oauth/register
-          test "$(docker exec starter ps -o user= -p 1 2>/dev/null || docker exec starter stat -c %U /proc/1)" = node
+          docker exec starter grep '^Uid:' /proc/1/status | tee uid.txt
+          grep -qw 1000 uid.txt # the "node" user, not root
           docker stop -t 9 starter
           test "$(docker inspect -f '{{.State.ExitCode}}' starter)" = 0
       - if: failure()
