@@ -15,3 +15,8 @@ test("passes all 5 signed-out OAuth discovery checks from the MCP leaderboard", 
   assert.deepEqual(run.discovery.checks, { challenge: pass, resourceMetadata: pass, issuerMetadata: pass, pkce: pass, publicRegistrationAdvertised: true });
   assert.equal(run.discovery.score, 5);
 });
+test("passes all 8 --directory-check checks over https, with no failures or warnings", () => {
+  const { checks, ...totals } = run.directory.directoryCheck;
+  assert.deepEqual(checks.filter((c) => c.status !== "pass"), []);
+  assert.deepEqual(totals, { ready: true, passed: 8, failed: 0, warnings: 0, blocked: 0, notApplicable: 0 });
+});

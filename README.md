@@ -7,7 +7,7 @@
 
 A small TypeScript template for a remote MCP server that people sign in to from Claude, Cursor, ChatGPT or Raycast. The OAuth part is done, so you can start with your tools.
 
-It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier), and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
+It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier), all 8 in its `--directory-check`, and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
 
 ## Try it
 
@@ -65,13 +65,19 @@ OAuth and discovery
 57 passed, 0 failed, 0 warnings, 0 blocked, 0 not applicable
 
 Signed-out OAuth discovery: 5/5
+
+Claude Connectors Directory readiness, signed out: ...
+  ...
+8 passed, 0 failed, 0 warnings, 0 blocked, 0 not applicable
 ```
 
 The tests need Node 22.19, 24.5 or later. They put the server behind HTTPS with a certificate made for that run, and use live settings. When you deploy, HTTPS comes from your host, so check the live address too. Paste it into the [free web checker](https://nest.scales.baby/mcp-checker/), or run every check, sign-in included:
 
 ```sh
-npx --allow-remote=all https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.1.0/mcp-connector-certifier-1.1.0.tgz --url https://mcp.example.com/mcp --login --cases test/cases.json --allow-writes
+npx --allow-remote=all https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.2.0/mcp-connector-certifier-1.2.0.tgz --url https://mcp.example.com/mcp --login --cases test/cases.json --allow-writes
 ```
+
+For a quick answer on the [Connectors Directory](docs/connectors-directory.md) with no sign-in, replace everything after the address with `--directory-check`. It needs your public https address, so on `localhost` the HTTPS check always fails.
 
 npm 12 needs `--allow-remote=all` to install from a web address.
 
@@ -80,9 +86,9 @@ npm 12 needs `--allow-remote=all` to install from a web address.
 Your copy comes with two workflows, and both work without any setup:
 
 - [`ci.yml`](.github/workflows/ci.yml) runs `npm test`, which signs in and calls every tool.
-- [`mcp-certify.yml`](.github/workflows/mcp-certify.yml) starts the server and checks it from the outside with [mcp-certify-action](https://github.com/scales-baby/mcp-certify-action), so a change that breaks OAuth discovery fails the pull request.
+- [`mcp-certify.yml`](.github/workflows/mcp-certify.yml) starts the server and checks it from the outside with [mcp-certify-action](https://github.com/scales-baby/mcp-certify-action), so a change that breaks OAuth discovery fails the pull request. Its **Directory readiness** section never fails the job, and says "Not ready" for the copy it starts on `localhost`.
 
-To check your staging or production server as well, add a repository variable named `MCP_URL`, such as `https://staging.example.com/mcp`. The workflow file also shows how to check preview deployments.
+To check your staging or production server as well, add a repository variable named `MCP_URL`, such as `https://staging.example.com/mcp`. That run also tells you if the live address is ready for the directory. The workflow file also shows how to check preview deployments.
 
 ## Why this starter passes 5/5 OAuth discovery checks
 

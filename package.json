@@ -1,6 +1,6 @@
 {
   "name": "remote-mcp-oauth-starter",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "A small TypeScript template for a remote MCP server with OAuth 2.1 sign-in, ready for Claude, Cursor, ChatGPT and Raycast.",
   "keywords": ["mcp", "model-context-protocol", "claude", "claude-connector", "chatgpt", "cursor", "raycast", "oauth", "pkce", "mcp-server", "typescript", "template"],
@@ -27,7 +27,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.18.0",
-    "mcp-connector-certifier": "https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.1.0/mcp-connector-certifier-1.1.0.tgz",
+    "mcp-connector-certifier": "https://github.com/scales-baby/mcp-connector-certifier/releases/download/v1.2.0/mcp-connector-certifier-1.2.0.tgz",
     "typescript": "^7.1.2"
   }
 }

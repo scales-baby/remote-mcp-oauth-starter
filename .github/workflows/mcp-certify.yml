@@ -7,6 +7,12 @@
 #
 #   MCP_URL = https://staging.example.com/mcp
 #
+# The job summary also has a "Directory readiness" section from mcp-connector-certifier v1.2.0.
+# It never fails the job. For this-code it always says "Not ready", because the server runs on
+# localhost and the directory needs a public https address. That is the only check that should
+# fail there. `npm test` runs the same checks over https, where all 8 pass. MCP_URL gives you
+# the answer for your real server.
+#
 # Use the full address people paste into Claude, ending in /mcp. PUBLIC_URL on that server
 # has to be the same address without /mcp, or the metadata check fails.
 name: MCP certify
@@ -44,6 +50,7 @@ jobs:
         with:
           url: http://localhost:3000/mcp
           fail-on-warn: true
+          directory-check: true
 
   # Your live server. Skipped until you set MCP_URL or type an address in "Run workflow".
   # On a push this checks what is live at that moment, which may still be the version before.
@@ -55,6 +62,7 @@ jobs:
       - uses: scales-baby/mcp-certify-action@v1
         with:
           url: ${{ inputs.url || vars.MCP_URL }}
+          directory-check: true
         # To check your tools as well, save an access token for a test account as a secret.
         # It has to be valid when the job runs.
         # env:
@@ -71,3 +79,4 @@ jobs:
   #     - uses: scales-baby/mcp-certify-action@v1
   #       with:
   #         url: ${{ github.event.deployment_status.environment_url }}/mcp
+  #         directory-check: true

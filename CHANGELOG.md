@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.2.1 (2026-12-24)
+
+### Added
+
+- `npm test` and `npm run certify` also run the certifier's `--directory-check` over HTTPS. All 8 checks pass, with 0 failures and 0 warnings.
+- A test that the metadata links to your privacy policy (`resource_policy_uri`) and docs, and that both pages open. The links themselves were already there in 1.2.0.
+
+### Changed
+
+- mcp-connector-certifier 1.2.0, up from 1.1.0.
+- `mcp-certify.yml` sets `directory-check: true`, which adds a **Directory readiness** section to the job summary. It never fails the job. For the copy started on `localhost` it says "Not ready", because the directory needs a public https address. Set `MCP_URL` to check your live server.
+
+Nothing in `src` changed, so there is nothing to redeploy.
+
 ## 1.2.0 (2026-12-23)
 
 ### Added

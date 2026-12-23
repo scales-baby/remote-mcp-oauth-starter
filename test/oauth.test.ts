@@ -33,6 +33,15 @@ describe("discovery", () => {
       assert.deepEqual(doc.bearer_methods_supported, ["header"]);
     }
   });
+  test("both metadata documents link to the privacy policy and docs, and the pages open", async () => {
+    const resource = await json(await fetch(`${at}/.well-known/oauth-protected-resource/mcp`));
+    const server = await json(await fetch(`${at}/.well-known/oauth-authorization-server`));
+    assert.equal(resource.resource_policy_uri, `${at}/privacy`);
+    assert.equal(resource.resource_documentation, `${at}/docs`);
+    assert.equal(server.op_policy_uri, `${at}/privacy`);
+    assert.equal(server.service_documentation, `${at}/docs`);
+    for (const link of [resource.resource_policy_uri, resource.resource_documentation]) assert.equal((await fetch(link)).status, 200, link);
+  });
   test("authorization server metadata offers S256 only, and public clients", async () => {
     const doc = await json(await fetch(`${at}/.well-known/oauth-authorization-server`));
     assert.equal(doc.issuer, at);
