@@ -55,7 +55,7 @@ If a read has to clean something up, work the answer out in memory and leave the
 
 - [ ] `npm test` passes, with your own tools in `test/cases.json`
 - [ ] The live address passes the [web checker](https://nest.scales.baby/mcp-checker/)
-- [ ] `--directory-check` on the live address says `READY`, with 0 warnings ([command](../README.md#check-it))
+- [ ] `--directory-check` on the live address says `READY`, with 0 warnings ([command](../README.md#check-it)). This is our own check. Anthropic does not require it, and [some listed servers do not pass it](../README.md#why-this-starter-passes-55-oauth-discovery-checks)
 - [ ] The full [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier) run on the live address says `READY` ([command](../README.md#check-it))
 - [ ] You used every tool once in Claude, as a [custom connector](https://claude.com/docs/connectors/building/testing), and once in [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector). To sign in from Inspector, add its address to [`ALLOWED_REDIRECT_URIS`](../README.md#which-apps-can-sign-in)
 - [ ] `/docs` explains your setup and tools, and `/privacy` says what you really store, share and delete

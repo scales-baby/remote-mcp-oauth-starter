@@ -7,7 +7,15 @@
 
 A small TypeScript template for a remote MCP server that people sign in to from Claude, Cursor, ChatGPT or Raycast. The OAuth part is done, so you can start with your tools.
 
-It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier), all 8 in its `--directory-check`, and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
+It passes all 57 checks in [mcp-connector-certifier](https://github.com/scales-baby/mcp-connector-certifier) v1.2.0, all 8 in its `--directory-check`, and all 5 signed-out checks behind the [MCP OAuth leaderboard](https://nest.scales.baby/mcp-leaderboard/). CI runs them on every push, in your copy too.
+
+## See it in production
+
+We make [Nest](https://nest.scales.baby), and this starter comes from what we learned building it. Nest is live in the Claude Connectors Directory as a [Community connector](https://claude.com/docs/connectors/verification#community). It keeps your weekly goals, focus and promises where your AI apps can use them.
+
+- **Connect to it.** The address is `https://nest.scales.baby/mcp`. It accepts sign-in from Claude, Cursor, ChatGPT and Raycast, like this starter.
+- **Compare OAuth readiness.** The [leaderboard](https://nest.scales.baby/mcp-leaderboard/) shows how 30 public servers did, Nest included, with a link to re-test each one live.
+- **Move a task between apps.** [nest-cli v1.2.1](https://github.com/scales-baby/nest-cli) has [`nest handoff`](https://github.com/scales-baby/nest-cli#hand-a-task-to-another-app), which writes the prompts to carry a task between Claude, Cursor, Codex and ChatGPT.
 
 ## Try it
 
@@ -86,7 +94,7 @@ npm 12 needs `--allow-remote=all` to install from a web address.
 Your copy comes with two workflows, and both work without any setup:
 
 - [`ci.yml`](.github/workflows/ci.yml) runs `npm test`, which signs in and calls every tool.
-- [`mcp-certify.yml`](.github/workflows/mcp-certify.yml) starts the server and checks it from the outside with [mcp-certify-action](https://github.com/scales-baby/mcp-certify-action), so a change that breaks OAuth discovery fails the pull request. Its **Directory readiness** section never fails the job, and says "Not ready" for the copy it starts on `localhost`.
+- [`mcp-certify.yml`](.github/workflows/mcp-certify.yml) starts the server and checks it from the outside with [mcp-certify-action](https://github.com/scales-baby/mcp-certify-action) v1.2.0, so a change that breaks OAuth discovery fails the pull request. Its **Directory readiness** section never fails the job, and says "Not ready" for the copy it starts on `localhost`.
 
 To check your staging or production server as well, add a repository variable named `MCP_URL`, such as `https://staging.example.com/mcp`. That run also tells you if the live address is ready for the directory. The workflow file also shows how to check preview deployments.
 
@@ -104,8 +112,10 @@ An app starts with only your URL and has to work out how to sign in. We asked 30
 
 `npm test` checks all five. They cover discovery only, so a 5/5 does not prove that sign-in works. The other tests do that part. This starter is not one of the 30 servers.
 
+We also ran the certifier's `--directory-check` on all 30, on 24 December 2026, and 21 came back ready. Passing it is not required for a directory listing: Asana, Box, ClickUp and Slack came back not ready, and the directory already listed them. Use it to find problems, not to predict the outcome.
+
 - [Leaderboard](https://nest.scales.baby/mcp-leaderboard/): how the 30 servers did
-- [Benchmark data and method](https://github.com/scales-baby/mcp-oauth-benchmark): every result, and how to repeat it
+- [Benchmark data and method](https://github.com/scales-baby/mcp-oauth-benchmark), v1.1.0: every result, and how to repeat it
 - [Web checker](https://nest.scales.baby/mcp-checker/): test your own server
 
 Once your server is live, you can show its score in your README:
@@ -202,10 +212,6 @@ The [Connectors Directory guide](docs/connectors-directory.md) goes through what
 
 - [Add your server as a custom connector](https://claude.com/docs/connectors/building/testing) and use every tool once.
 - Read Anthropic's [review criteria](https://claude.com/docs/connectors/building/review-criteria). A certifier pass is not an approval. Anthropic decides.
-
-## See it live
-
-[Nest](https://nest.scales.baby) is a remote MCP server with the same kind of sign-in, running in production. We make it, and this starter comes from what we learned building it. Its address is `https://nest.scales.baby/mcp`.
 
 ## License
 
