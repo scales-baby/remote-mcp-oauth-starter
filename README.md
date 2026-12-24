@@ -1,5 +1,7 @@
 # remote-mcp-oauth-starter
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-scales-baby-remote-mcp-oauth-starter-bc6bf8f0/badge.svg)](https://www.tensorblock.co/mcp/servers/github-scales-baby-remote-mcp-oauth-starter-bc6bf8f0)
+
 [![CI](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml/badge.svg)](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/ci.yml)
 [![MCP certify](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/mcp-certify.yml/badge.svg)](https://github.com/scales-baby/remote-mcp-oauth-starter/actions/workflows/mcp-certify.yml)
 [![Release](https://img.shields.io/github/v/release/scales-baby/remote-mcp-oauth-starter)](https://github.com/scales-baby/remote-mcp-oauth-starter/releases/latest)
